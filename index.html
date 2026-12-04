@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<title>Acoustic Share</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#131f32;--panel2:#1a2940;--line:#2b3c56;--text:#edf4ff;--muted:#9fb0c8;--blue:#69a8ff;--green:#65dfad;--red:#ff8585}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 50% -15%,#203c62 0%,transparent 65%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Noto Sans JP",sans-serif}
+main{max-width:900px;margin:auto;padding:28px 18px 56px}.top{display:flex;align-items:center;gap:12px;margin-bottom:26px}.logo{width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#70b7ff,#7b7cff);display:grid;place-items:center;color:#071326;font-size:23px;font-weight:900}.brand{font-weight:800;font-size:20px;letter-spacing:.2px}.sub{color:var(--muted);font-size:12px}.hero{margin:18px 0 24px}.hero h1{font-size:clamp(30px,6vw,48px);line-height:1.12;margin:0 0 10px;letter-spacing:-1.5px}.hero p{color:var(--muted);margin:0;max-width:620px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.card{background:linear-gradient(180deg,#17263b,#111c2d);border:1px solid var(--line);border-radius:22px;padding:20px;min-width:0;box-shadow:0 14px 35px #0003}.card h2{margin:0 0 5px;font-size:20px}.desc{color:var(--muted);font-size:13px;margin:0 0 18px}.bigicon{width:48px;height:48px;border-radius:16px;background:#243b5a;display:grid;place-items:center;font-size:24px;margin-bottom:14px}.field{display:block;font-size:13px;color:var(--muted);margin:13px 0 7px}input[type=file]{width:100%;padding:12px;border:1px dashed #49617f;border-radius:12px;background:#0e1929;color:var(--muted)}button{border:0;border-radius:13px;padding:13px 16px;background:var(--blue);color:#071426;font-weight:800;font-size:14px;cursor:pointer;width:100%;margin-top:12px}button.secondary{background:#263b58;color:var(--text)}button:disabled{opacity:.45;cursor:not-allowed}.status{margin-top:13px;padding:11px 12px;border-radius:12px;background:#0c1727;color:var(--muted);font-size:13px;min-height:44px;overflow-wrap:anywhere}.status.ok{color:var(--green)}.status.err{color:var(--red)}.meter{height:8px;background:#26364d;border-radius:99px;overflow:hidden;margin-top:12px}.meter>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#69a8ff,#65dfad);transition:width .15s}.meta{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-top:7px}.notice{margin-top:18px;border:1px solid #4b4329;background:#292516;color:#e8d9a4;padding:13px 15px;border-radius:14px;font-size:13px}.foot{color:#778ba7;font-size:12px;text-align:center;margin-top:22px}.pill{display:inline-block;border:1px solid #3b5270;border-radius:99px;padding:3px 9px;color:#b9cce5;font-size:11px;margin-left:7px}
+@media(max-width:680px){.grid{grid-template-columns:1fr}.card{padding:18px}main{padding:20px 14px 40px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><div class="logo">〰</div><div><div class="brand">Acoustic Share <span class="pill">BETA</span></div><div class="sub">ファイルを、音で送る。</div></div></div>
+  <section class="hero"><h1>ケーブルも、ペアリングも不要。</h1><p>一方のスマホから音を出し、もう一方のスマホのマイクで受信する音響ファイル転送の実験版です。</p></section>
+  <section class="grid">
+    <article class="card">
+      <div class="bigicon">↗</div><h2>送信</h2><p class="desc">ファイルを音のデータ列に変換してスピーカーから再生します。</p>
+      <label class="field" for="file">送信するファイル</label><input id="file" type="file">
+      <button id="send" disabled>音で送信する</button>
+      <div class="meter"><i id="sendbar"></i></div><div class="meta"><span id="sendpct">待機中</span><span id="sendrate">BFSK · 1200 / 2200 Hz</span></div>
+      <div class="status" id="sendstatus">ファイルを選択してください。</div>
+    </article>
+    <article class="card">
+      <div class="bigicon">↙</div><h2>受信</h2><p class="desc">マイクで音を聞き取り、データを復元してファイルとして保存します。</p>
+      <button id="listen" class="secondary">マイク受信を開始</button>
+      <button id="stop" class="secondary" disabled>受信を停止</button>
+      <div class="meter"><i id="recvbar"></i></div><div class="meta"><span id="recvpct">待機中</span><span>自動同期</span></div>
+      <div class="status" id="recvstatus">受信を開始すると、送信音を待ち受けます。</div>
+    </article>
+  </section>
+  <div class="notice"><b>実験版の注意：</b> 現在のプロトタイプはBFSKによる低速・近距離通信です。静かな場所で端末を近づけ、音量を上げて試してください。ブラウザや端末の音声処理によって受信できない場合があります。大切なファイルの転送には使用しないでください。</div>
+  <div class="foot">Web Audio API · オフライン処理 · ファイルは外部サーバーへ送信されません</div>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const sendBtn=$('send'), listenBtn=$('listen'), stopBtn=$('stop');
+  let audioCtx=null, stream=null, processor=null, source=null, listening=false;
+  let samples=[], sampleRate=48000, scanTimer=null, lastDecode=0;
+  const BIT_MS=32, F0=1200, F1=2200, AMP=.72;
+  const setStatus=(id,msg,kind='')=>{const e=$(id);e.textContent=msg;e.className='status '+kind};
+  const crc32 = bytes => {let c=0xffffffff;for(const b of bytes){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0)}return (c^0xffffffff)>>>0};
+  const u32 = n => [(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255];
+  const bitsOf = bytes => {const out=[];for(const b of bytes)for(let i=7;i>=0;i--)out.push((b>>i)&1);return out};
+  const bytesOf = bits => {const out=new Uint8Array(Math.floor(bits.length/8));for(let i=0;i<out.length;i++){let v=0;for(let j=0;j<8;j++)v=(v<<1)|bits[i*8+j];out[i]=v}return out};
+  function toneBit(bit, duration, rate, startPhase=0) {
+    const n=Math.round(rate*duration/1000), f=bit?F1:F0, a=new Float32Array(n);
+    const fade=Math.min(100,Math.floor(n/5));
+    for(let i=0;i<n;i++){let env=1;if(i<fade)env=i/fade;else if(i>=n-fade)env=(n-1-i)/fade;a[i]=AMP*env*Math.sin(2*Math.PI*f*i/rate+startPhase)}
+    return a;
+  }
+  function makeFrame(fileBytes, name) {
+    const enc=new TextEncoder(), nameBytes=enc.encode(name.slice(0,120));
+    const body=[0x41,0x53,1,...u32(fileBytes.length),...u32(crc32(fileBytes)),nameBytes.length,...nameBytes,...fileBytes];
+    // Alternating preamble, sync word, then framed payload.
+    const pre=[];for(let i=0;i<96;i++)pre.push(i&1);
+    const sync=bitsOf([0xd3,0x91,0xc5,0x7a]);
+    return [...pre,...sync,...bitsOf(body)];
+  }
+  async function getContext(){if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')await audioCtx.resume();return audioCtx}
+  $('file').addEventListener('change',()=>{sendBtn.disabled=!$('file').files.length;setStatus('sendstatus',$('file').files[0]?.name||'ファイルを選択してください。')});
+  sendBtn.addEventListener('click',async()=>{
+    const file=$('file').files[0];if(!file)return;
+    sendBtn.disabled=true;
+    try{
+      const ctx=await getContext(), data=new Uint8Array(await file.arrayBuffer());
+      const bits=makeFrame(data,file.name), duration=BIT_MS/1000, total=bits.length;
+      const audio=new Float32Array(Math.round(total*ctx.sampleRate*duration));
+      let pos=0;
+      for(let i=0;i<bits.length;i++){const part=toneBit(bits[i],BIT_MS,ctx.sampleRate);audio.set(part,pos);pos+=part.length}
+      const buffer=ctx.createBuffer(1,audio.length,ctx.sampleRate);buffer.copyToChannel(audio,0);
+      const node=ctx.createBufferSource();node.buffer=buffer;node.connect(ctx.destination);source=node;
+      const seconds=audio.length/ctx.sampleRate;
+      setStatus('sendstatus',`送信中：${file.name}（${(file.size/1024).toFixed(1)} KB）`,'ok');
+      $('sendpct').textContent=`0% · 約${Math.ceil(seconds)}秒`;
+      $('sendbar').style.width='0%';
+      const started=ctx.currentTime;
+      const tick=()=>{const p=Math.min(100,((ctx.currentTime-started)/seconds)*100);$('sendbar').style.width=p+'%';$('sendpct').textContent=Math.floor(p)+'% · 約'+Math.ceil(seconds)+'秒';if(p<100&&source===node)requestAnimationFrame(tick)};
+      node.onended=()=>{if(source===node){source=null;$('sendbar').style.width='100%';$('sendpct').textContent='100%';setStatus('sendstatus','送信音の再生が完了しました。受信側で復元を確認してください。','ok');sendBtn.disabled=false}};
+      node.start();tick();
+    }catch(e){setStatus('sendstatus','送信エラー：'+e.message,'err');sendBtn.disabled=false}
+  });
+  function goertzel(buf, freq, rate) {
+    const w=2*Math.cos(2*Math.PI*freq/rate);let q0=0,q1=0,q2=0;
+    for(let i=0;i<buf.length;i++){q0=w*q1-q2+buf[i];q2=q1;q1=q0}
+    return q1*q1+q2*q2-w*q1*q2;
+  }
+  function decodeAt(data, offset, step, count) {
+    const bits=[];
+    for(let i=0;i<count;i++){
+      const start=Math.round(offset+i*step), len=Math.round(step);
+      if(start+len>data.length)return null;
+      // Ignore symbol edges to reduce inter-symbol and acoustic transition effects.
+      const margin=Math.floor(len*.18), chunk=data.subarray(start+margin,start+len-margin);
+      const p0=goertzel(chunk,F0,sampleRate),p1=goertzel(chunk,F1,sampleRate);
+      bits.push(p1>p0?1:0);
+    }
+    return bits;
+  }
+  function findFrame() {
+    const step=sampleRate*BIT_MS/1000;
+    const preLen=96, sync=bitsOf([0xd3,0x91,0xc5,0x7a]), totalPrefix=preLen+sync.length;
+    if(samples.length<step*(totalPrefix+40))return;
+    // Keep the rolling buffer bounded.
+    if(samples.length>sampleRate*12)samples=samples.slice(-sampleRate*12);
+    const data=Float32Array.from(samples);
+    const maxOffset=Math.min(Math.floor(step),Math.floor(data.length-step*(totalPrefix+32)));
+    let best=null;
+    // Try each possible symbol phase. Preamble is alternating BFSK.
+    for(let off=0;off<=maxOffset;off+=8){
+      const pre=decodeAt(data,off,step,preLen);
+      if(!pre)continue;
+      let errors=0;for(let i=0;i<preLen;i++)if(pre[i]!== (i&1))errors++;
+      if(errors>8)continue;
+      const head=decodeAt(data,off,step,totalPrefix+88);
+      if(!head)continue;
+      let match=true;for(let i=0;i<sync.length;i++)if(head[preLen+i]!==sync[i]){match=false;break}
+      if(match){best=off;break}
+    }
+    if(best===null)return;
+    const headerBits=decodeAt(data,best,step,totalPrefix+88);
+    if(!headerBits)return;
+    const header=bytesOf(headerBits.slice(totalPrefix));
+    if(header.length<11||header[0]!==0x41||header[1]!==0x53||header[2]!==1)return;
+    const len=((header[3]<<24)|(header[4]<<16)|(header[5]<<8)|header[6])>>>0;
+    const expected=((header[7]<<24)|(header[8]<<16)|(header[9]<<8)|header[10])>>>0;
+    const nameLen=header[11];
+    if(len>50*1024*1024||nameLen>120)return;
+    const totalBits=totalPrefix+(12+nameLen+len)*8;
+    if(data.length<best+step*totalBits)return;
+    const all=decodeAt(data,best,step,totalBits);
+    if(!all)return;
+    const packet=bytesOf(all.slice(totalPrefix));
+    if(packet.length<12+nameLen+len)return;
+    const name=new TextDecoder().decode(packet.slice(12,12+nameLen));
+    const payload=packet.slice(12+nameLen,12+nameLen+len);
+    if(crc32(payload)!==expected){setStatus('recvstatus','データを検出しましたがCRCが一致しません。距離・音量を調整して再試行してください。','err');return}
+    const blob=new Blob([payload],{type:'application/octet-stream'}), url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download=name||'received.bin';a.textContent='受信ファイルを保存';a.style.cssText='display:inline-block;margin-top:10px;color:#8fc0ff;font-weight:700';$('recvstatus').replaceChildren(document.createTextNode(`受信成功：${name}（${(len/1024).toFixed(1)} KB） `),a);
+    $('recvbar').style.width='100%';$('recvpct').textContent='100%';
+    lastDecode=Date.now();samples=[];setStatus('recvstatus',`受信成功：${name}（${(len/1024).toFixed(1)} KB）。下のリンクから保存できます。`,'ok');$('recvstatus').append(document.createElement('br'),a);
+  }
+  listenBtn.addEventListener('click',async()=>{
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1},video:false});
+      const ctx=await getContext();sampleRate=ctx.sampleRate;
+      const mic=ctx.createMediaStreamSource(stream);
+      processor=ctx.createScriptProcessor(4096,1,1);
+      processor.onaudioprocess=e=>{if(!listening)return;const ch=e.inputBuffer.getChannelData(0);for(let i=0;i<ch.length;i++)samples.push(ch[i]);findFrame()};
+      mic.connect(processor);processor.connect(ctx.destination);
+      // Mute processor output to avoid microphone monitoring feedback.
+      const mute=ctx.createGain();mute.gain.value=0;processor.disconnect();processor.connect(mute);mute.connect(ctx.destination);
+      listening=true;listenBtn.disabled=true;stopBtn.disabled=false;
+      setStatus('recvstatus','マイク受信中。送信側のスピーカーを近づけてください。','ok');
+    }catch(e){setStatus('recvstatus','マイクを開始できません：'+e.message+'（HTTPSで開き、マイクを許可してください）','err')}
+  });
+  stopBtn.addEventListener('click',()=>{
+    listening=false;if(processor){processor.disconnect();processor=null}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+    listenBtn.disabled=false;stopBtn.disabled=true;setStatus('recvstatus','受信を停止しました。');
+  });
+  if(!navigator.mediaDevices?.getUserMedia){listenBtn.disabled=true;setStatus('recvstatus','このブラウザではマイクAPIを利用できません。HTTPS対応ブラウザで開いてください。','err')}
+})();
+</script>
+</body>
+</html>
